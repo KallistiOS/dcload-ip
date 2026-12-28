@@ -567,6 +567,7 @@ int dc_gdbpacket(unsigned char * buffer)
 {
     size_t in_size, out_size;
     static char gdb_buf[GDBBUFSIZE];
+    static int resend_size = 0; /* size of the last complete GDB packet, 0 if none */
     int retval = 0;
 
 #ifdef __MINGW32__
@@ -599,8 +600,23 @@ int dc_gdbpacket(unsigned char * buffer)
     if (in_size)
 	send(socket_fd, command->string, in_size, 0);
 
+    /* A new request without a reply indicates target-side packet corruption
+     * (concurrent frames can overwrite dcload-ip's RX buffer). Because GDB
+     * no-ack mode suppresses retransmissions, resend the packet once here. */
+    if (!in_size && out_size && resend_size) {
+	retval = resend_size;
+	resend_size = 0;
+	send_cmd(CMD_RETVAL, retval, retval, (unsigned char *)gdb_buf, retval);
+	return 0;
+    }
+    resend_size = 0;
+
     if (out_size) {
 	retval = recv(socket_fd, gdb_buf, out_size > GDBBUFSIZE ? GDBBUFSIZE : out_size, 0);
+
+	/* Only a whole "$<data>#<checksum>" packet can be sent again */
+	if (retval >= 4 && gdb_buf[0] == '$' && gdb_buf[retval - 3] == '#')
+	    resend_size = retval;
 
 	if (retval == 0)
 	socket_fd = -1;
