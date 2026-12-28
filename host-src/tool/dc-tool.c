@@ -407,6 +407,7 @@ int prepare_comms(unsigned char *buffer)
 #else
       close(dcsocket_legacy);
 #endif
+      dcsocket_legacy = 0; // The handle may be reused (e.g. for GDB): cleanup() must not close it again
     }
     else // global_socket == dcsocket_legacy
     {
@@ -415,6 +416,7 @@ int prepare_comms(unsigned char *buffer)
 #else
         close(dcsocket);
 #endif
+        dcsocket = 0;
     }
 
     // As of version 2.0.0 the 'version' command now stuffs a numeric adapter
