@@ -569,6 +569,17 @@ int recv_data(void *data, unsigned int dcaddr, unsigned int total, unsigned int 
           }
           else if (memcmp(((command_t *)buffer)->id, CMD_DONEBIN, 4))
           {
+            /* Not a chunk of this transfer (e.g., a repeated syscall request) */
+            if ((ntohl(((command_t *)buffer)->address) - dcaddr) >= total)
+            {
+              printf("Obviously bad packet, avoiding segfault\n");
+              fflush(stdout);
+
+              // Don't wait for a DONEBIN: the next packet may be an exit!
+              c = -1;
+              continue;
+            }
+
             map[ (ntohl(((command_t *)buffer)->address) - dcaddr)/1024 ] = 1;
             /* printf("recv_data: got chunk for %p, %d bytes\n",
             (void *)ntohl(((command_t *)buffer)->address), ntohl(((command_t *)buffer)->size)); */
@@ -671,6 +682,17 @@ int recv_data(void *data, unsigned int dcaddr, unsigned int total, unsigned int 
         }
         else if (memcmp(((command_t *)buffer)->id, CMD_DONEBIN, 4))
         {
+          /* Not a chunk of this transfer (e.g., a repeated syscall request) */
+          if ((ntohl(((command_t *)buffer)->address) - dcaddr) >= total)
+          {
+            printf("Obviously bad packet, avoiding segfault\n");
+            fflush(stdout);
+
+            // Don't wait for a DONEBIN: the next packet may be an exit!
+            c = -1;
+            continue;
+          }
+
           map[ (ntohl(((command_t *)buffer)->address) - dcaddr)/1440 ] = 1;
           /* printf("recv_data: got chunk for %p, %d bytes\n",
           (void *)ntohl(((command_t *)buffer)->address), ntohl(((command_t *)buffer)->size)); */
