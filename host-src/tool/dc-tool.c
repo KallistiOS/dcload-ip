@@ -590,6 +590,12 @@ int recv_data(void *data, unsigned int dcaddr, unsigned int total, unsigned int 
 
           // Get the DONEBIN
           while(((retval = recv(global_socket, (void *)buffer, 2048, 0)) == -1)&&((time_in_usec() - start) < PACKET_TIMEOUT));
+
+          /* The exit may arrive instead of the DONEBIN */
+          if ((retval > 0) && !(memcmp(buffer, CMD_EXIT, 4))) {
+            printf("Write interrupted by exit. Exiting immediately\n");
+            return -1;
+          }
         }
 
         // Force us to go back and recheck
@@ -703,6 +709,12 @@ int recv_data(void *data, unsigned int dcaddr, unsigned int total, unsigned int 
 
         // Get the DONEBIN
         while(((retval = recv(global_socket, (void *)buffer, 2048, 0)) == -1)&&((time_in_usec() - start) < PACKET_TIMEOUT));
+
+        /* The exit may arrive instead of the DONEBIN */
+        if ((retval > 0) && !(memcmp(buffer, CMD_EXIT, 4))) {
+          printf("Write interrupted by exit. Exiting immediately\n");
+          return -1;
+        }
       }
 
       // Force us to go back and recheck
