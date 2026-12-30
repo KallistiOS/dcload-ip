@@ -571,6 +571,17 @@ int recv_data(void *data, unsigned int dcaddr, unsigned int total, unsigned int 
           }
           else if (memcmp(((command_t *)buffer)->id, CMD_DONEBIN, 4))
           {
+            /* Not a chunk of this transfer (e.g., a repeated syscall request) */
+            if ((ntohl(((command_t *)buffer)->address) - dcaddr) >= total)
+            {
+              printf("Obviously bad packet, avoiding segfault\n");
+              fflush(stdout);
+
+              // Don't wait for a DONEBIN: the next packet may be an exit!
+              c = -1;
+              continue;
+            }
+
             map[ (ntohl(((command_t *)buffer)->address) - dcaddr)/1024 ] = 1;
             /* printf("recv_data: got chunk for %p, %d bytes\n",
             (void *)ntohl(((command_t *)buffer)->address), ntohl(((command_t *)buffer)->size)); */
@@ -581,6 +592,12 @@ int recv_data(void *data, unsigned int dcaddr, unsigned int total, unsigned int 
 
           // Get the DONEBIN
           while(((retval = recv(global_socket, (void *)buffer, 2048, 0)) == -1)&&((time_in_usec() - start) < PACKET_TIMEOUT));
+
+          /* The exit may arrive instead of the DONEBIN */
+          if ((retval > 0) && !(memcmp(buffer, CMD_EXIT, 4))) {
+            printf("Write interrupted by exit. Exiting immediately\n");
+            return -1;
+          }
         }
 
         // Force us to go back and recheck
@@ -673,6 +690,17 @@ int recv_data(void *data, unsigned int dcaddr, unsigned int total, unsigned int 
         }
         else if (memcmp(((command_t *)buffer)->id, CMD_DONEBIN, 4))
         {
+          /* Not a chunk of this transfer (e.g., a repeated syscall request) */
+          if ((ntohl(((command_t *)buffer)->address) - dcaddr) >= total)
+          {
+            printf("Obviously bad packet, avoiding segfault\n");
+            fflush(stdout);
+
+            // Don't wait for a DONEBIN: the next packet may be an exit!
+            c = -1;
+            continue;
+          }
+
           map[ (ntohl(((command_t *)buffer)->address) - dcaddr)/1440 ] = 1;
           /* printf("recv_data: got chunk for %p, %d bytes\n",
           (void *)ntohl(((command_t *)buffer)->address), ntohl(((command_t *)buffer)->size)); */
@@ -683,6 +711,12 @@ int recv_data(void *data, unsigned int dcaddr, unsigned int total, unsigned int 
 
         // Get the DONEBIN
         while(((retval = recv(global_socket, (void *)buffer, 2048, 0)) == -1)&&((time_in_usec() - start) < PACKET_TIMEOUT));
+
+        /* The exit may arrive instead of the DONEBIN */
+        if ((retval > 0) && !(memcmp(buffer, CMD_EXIT, 4))) {
+          printf("Write interrupted by exit. Exiting immediately\n");
+          return -1;
+        }
       }
 
       // Force us to go back and recheck
